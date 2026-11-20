@@ -39,7 +39,7 @@ module Connectors
       project = LinkedData::Models::Project.new
       
       project.source = connector_config[:source]
-      project.type = connector_config[:project_type]
+      project.projectType = connector_config[:project_type]
       raw_acronym = xml_project.elements['acronym']&.text
       if raw_acronym
         project.acronym = raw_acronym.upcase.gsub(' ', '-')

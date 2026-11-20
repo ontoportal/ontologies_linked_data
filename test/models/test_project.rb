@@ -24,7 +24,7 @@ class TestProject < LinkedData::TestCase
       :created => DateTime.now,
       :homePage => RDF::IRI.new("http://valid.uri.com"),
       :description => "This is a test project",
-      :type => "NonFundedProject",
+      :projectType => "NonFundedProject",
       :keywords => ["testing"],
       :ontologyUsed => [@ont],
     }
@@ -71,7 +71,7 @@ class TestProject < LinkedData::TestCase
     p.description = @project_params[:description]
     p.creator = @project_params[:creator]
     p.homePage = @project_params[:homePage]
-    p.type = @project_params[:type]
+    p.projectType = @project_params[:projectType]
     p.source = @project_params[:source]
     p.keywords = @project_params[:keywords]
     p.ontologyUsed = @project_params[:ontologyUsed]
@@ -176,17 +176,17 @@ class TestProject < LinkedData::TestCase
     assert_equal(true, p.errors[:ontologyUsed].nil?)
   end
 
-  def test_project_type
+  def test_project_projectType
     p = LinkedData::Models::Project.new
     assert (not p.valid?)
     # Invalid type
-    p.type = "InvalidType"
+    p.projectType = "InvalidType"
     assert (not p.valid?)
-    assert_equal(false, p.errors[:type].nil?)
+    assert_equal(false, p.errors[:projectType].nil?)
     # Valid type
-    p.type = "FundedProject"
+    p.projectType = "FundedProject"
     assert (not p.valid?) # Other attributes generate errors
-    assert_equal(true, p.errors[:type].nil?)
+    assert_equal(true, p.errors[:projectType].nil?)
   end
 
   def test_project_source
@@ -220,7 +220,7 @@ class TestProject < LinkedData::TestCase
     p.acronym = @project_params[:acronym]
     p.homePage = @project_params[:homePage]
     p.description = @project_params[:description]
-    p.type = @project_params[:type]
+    p.projectType = @project_params[:projectType]
     p.source = @project_params[:source]
     assert (not p.valid?)
     

@@ -17,7 +17,8 @@ module LinkedData
       attribute :updated, enforce: [:date_time], :default => lambda {|x| DateTime.now },
                 namespace: :dcterms, property: :modified
                 
-      attribute :type, enforce: [:existence, lambda { |inst, attr| validate_enforced_values(inst, attr) }],
+      # not named type: the API clients read @type, the JSON-LD type of the resources, as type
+      attribute :projectType, enforce: [:existence, lambda { |inst, attr| validate_enforced_values(inst, attr) }],
                 enforcedValues: %w[FundedProject NonFundedProject],
                 namespace: :foaf, property: :Project
                 
@@ -64,7 +65,7 @@ module LinkedData
                 namespace: :frapo, property: :isFundedBy
 
       embed :contact, :organization, :funder
-      serialize_default :acronym, :type, :name, :homePage, :description, 
+      serialize_default :acronym, :projectType, :name, :homePage, :description, 
                       :ontologyUsed, :created, :updated, :keywords,
                       :contact, :organization, :grant_number, :start_date, 
                       :end_date, :funder, :logo, :source, :creator
