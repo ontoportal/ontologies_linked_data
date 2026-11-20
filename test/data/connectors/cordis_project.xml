@@ -1,0 +1,23 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<project xmlns="http://cordis.europa.eu">
+  <id>101058785</id>
+  <acronym>FAIR-EASE</acronym>
+  <title>FAIR EArth Sciences &amp; Environment services</title>
+  <objective>Earth and environmental sciences require a large panel and volume of data from satellite, in-situ observations, models, omics experiments... Earth system domains are interconnected and even if interfaces between domains appear of primary importance for several studies with large societal impacts, su</objective>
+  <startDate>2022-09-01</startDate>
+  <endDate>2025-08-31</endDate>
+  <keywords>Earth System sciences, Multidisciplinary FAIR Data Discovery and Access, Virtual Analysis Platform, Virtual Research Environment</keywords>
+  <identifiers>
+    <grantDoi>10.3030/101058785</grantDoi>
+  </identifiers>
+  <relations>
+    <associations>
+      <organization type="coordinator">
+        <legalName>CENTRE NATIONAL DE LA RECHERCHE SCIENTIFIQUE CNRS</legalName>
+        <address>
+          <url>http://www.cnrs.fr</url>
+        </address>
+      </organization>
+    </associations>
+  </relations>
+</project>

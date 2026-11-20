@@ -32,7 +32,7 @@ module Connectors
     private
     def fetch_data(url, query_params)
       begin
-        response = Faraday.new(url: url).get do |req|
+        response = Faraday.new(url: url, request: { open_timeout: 5, timeout: 20 }).get do |req|
           req.params.merge!(query_params)
         end
         
@@ -64,12 +64,25 @@ module Connectors
       end
     end
 
+    # Search terms are interpolated into the remote query language, drop quote characters
+    def sanitize_term(term)
+      term.to_s.strip.delete(%q('"\\))
+    end
+
+    # The funder agent of the source, set in the portal configuration because agents are portal data
+    def configured_funder
+      uri = connector_config[:funder]
+      return nil if uri.to_s.empty?
+
+      @configured_funder ||= LinkedData::Models::Agent.find(RDF::URI.new(uri)).include(:name, :acronym, :agentType, :homepage).first
+    end
+
     # To be implemented by child classes
     def build_url
       raise NotImplementedError
     end
 
-    def build_params(params)
+    def build_params(project_id, project_acronym)
       raise NotImplementedError
     end
 

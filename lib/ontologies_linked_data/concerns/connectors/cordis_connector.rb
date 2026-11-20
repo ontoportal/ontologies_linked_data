@@ -1,4 +1,5 @@
 require 'rexml/document'
+require 'erb'
 
 module Connectors
   class CordisConnector < BaseConnector
@@ -7,7 +8,7 @@ module Connectors
     def build_url
       if @params[:id]
         base_url = connector_config[:base_url] 
-        "#{base_url}/#{@params[:id]}"
+        "#{base_url}/#{ERB::Util.url_encode(@params[:id].to_s.strip)}"
       else
         connector_config[:search_url]
       end
@@ -17,15 +18,12 @@ module Connectors
       if project_id
         { format: 'xml' }
       elsif project_acronym
-        acronym = project_acronym.to_s.strip
+        acronym = sanitize_term(project_acronym)
         raise ConnectorError, "Acronym must be at least 3 characters long" if acronym.length < 3
         
-        query = "contenttype='project'"
-        query += " AND (acronym='#{acronym}*' OR acronym='* #{acronym}*' OR acronym='*-#{acronym}*' OR acronym='*_#{acronym}*')"
-        # query += " AND (acronym='#{acronym}*')"
-
+        # CORDIS matches the words of the acronym and ranks the exact match first, wildcards return no results
         {
-          q: query,
+          q: "contenttype='project' AND acronym='#{acronym}'",
           p: 1,
           num: 10,
           format: 'xml'
@@ -38,7 +36,7 @@ module Connectors
     def map_single_project(xml_project)
       project = LinkedData::Models::Project.new
       
-      project.source = connector_config[:source]
+      project.source = connector_key
       project.projectType = connector_config[:project_type]
       raw_acronym = xml_project.elements['acronym']&.text
       if raw_acronym
@@ -80,7 +78,6 @@ module Connectors
         end
       end
       
-      keyword_field = connector_config[:keyword_field] 
       project.keywords = extract_keywords(xml_project)
       
       grant_number = connector_config[:grant_number]
@@ -95,11 +92,8 @@ module Connectors
         project.organization = organization
       end
       
-      funder_id = connector_config[:funder]
-      if funder_id
-        project.funder = RDF::URI.new(funder_id)
-      end
-      
+      project.funder = configured_funder
+
       project.ontologyUsed = []
       
       project
@@ -166,36 +160,20 @@ module Connectors
     end
     
     def extract_keywords(xml_project)
-      keywords_text = xml_project.elements['keywords']&.text
+      keywords_text = xml_project.elements[connector_config[:keyword_field] || 'keywords']&.text
       return [] unless keywords_text
       keywords_text.split(',').map(&:strip)
     end
 
     def extract_coordinator(xml_project)
-      coordinator = REXML::XPath.first(xml_project, ".//relations/associations/organization[@type='coordinator']")
-      
-      if coordinator
-        return {
-          name: coordinator.elements['legalName']&.text,
-          homepage: coordinator.elements['address/url']&.text
-        }
-      end
-      
-      # Fallback to the original coordinator extraction if available
-      coord_xpath = connector_config[:coordinator_xpath]
-      if coord_xpath
-        coord = REXML::XPath.first(xml_project, coord_xpath)
-        if coord
-          name_element = connector_config[:coordinator_name_element]
-          url_element = connector_config[:coordinator_url_element]
-          
-          return {
-            name: coord.elements[name_element]&.text,
-            homepage: coord.elements[url_element]&.text
-          }
-        end
-      end
-      nil
+      xpath = connector_config[:organization_xpath] || ".//relations/associations/organization[@type='coordinator']"
+      coordinator = REXML::XPath.first(xml_project, xpath)
+      return nil unless coordinator
+
+      {
+        name: coordinator.elements[connector_config[:organization_name_element] || 'legalName']&.text,
+        homepage: coordinator.elements[connector_config[:organization_url_element] || 'address/url']&.text
+      }
     end
   end
 end

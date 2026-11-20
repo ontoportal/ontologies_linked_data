@@ -1,0 +1,51 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<response xmlns="http://cordis.europa.eu">
+  <result>
+    <header>
+      <totalHits>2</totalHits>
+    </header>
+    <hits>
+      <hit>
+        <project>
+          <id>731036</id>
+          <acronym>EMSO-Link</acronym>
+          <title>Implementation of the Strategy to Ensure the EMSO ERIC’s Long-term Sustainability</title>
+          <objective>EMSO-Link is a 3-year project underpinning the long-term sustainability of EMSO ERIC, the pan-European distributed Research Infrastructure (RI) composed of fixed point open ocean observatories for the study and monitoring of European seas. EMSO pursues the long-term objective to be part of the upcom</objective>
+          <startDate>2017-03-01</startDate>
+          <endDate>2020-08-31</endDate>
+          <identifiers>
+            <grantDoi>10.3030/731036</grantDoi>
+          </identifiers>
+          <relations>
+            <associations>
+              <organization type="coordinator">
+                <legalName>EUROPEAN MULTIDISCIPLINARY SEAFLOORAND WATER COLUMN OBSERVATORY - EUROPEAN RESEARCH INFRASTRUCTURE CONSORTIUM (EMSO ERIC)</legalName>
+              </organization>
+            </associations>
+          </relations>
+        </project>
+      </hit>
+      <hit>
+        <project>
+          <id>101292761</id>
+          <acronym>EMSO EVOLVE</acronym>
+          <title>European VisiOn for Long-term Ocean Observations and EnVironmEntal Sustainability</title>
+          <objective>EMSO EVOLVE positions EMSO ERIC to become Europe’s leading long-term ocean-observing body by 2035, moving from single sites observation to basin-scale observation and towards service-oriented operations. Its mission is sustained observation and analysis of Essential Ocean Variables from the seabed a</objective>
+          <startDate>2026-09-01</startDate>
+          <endDate>2030-08-31</endDate>
+          <keywords>EMSO ERIC, ocean observation, EOVs, FAIR, EOSC, EMODnet, Copernicus, research infrastructure, Blue Economy, National nodes, Service centres, ESFRI, AI/ML, smart cables, ERIC, OOS, sustainability, gove</keywords>
+          <identifiers>
+            <grantDoi>10.3030/101292761</grantDoi>
+          </identifiers>
+          <relations>
+            <associations>
+              <organization type="coordinator">
+                <legalName>EUROPEAN MULTIDISCIPLINARY SEAFLOORAND WATER COLUMN OBSERVATORY - EUROPEAN RESEARCH INFRASTRUCTURE CONSORTIUM (EMSO ERIC)</legalName>
+              </organization>
+            </associations>
+          </relations>
+        </project>
+      </hit>
+    </hits>
+  </result>
+</response>

@@ -118,13 +118,9 @@ module LinkedData
             connectors_data[:available_sources][k] = Object.const_get(v)
           end
         end
-        if connectors_data[:configs]
-          connectors_data[:configs].each do |_, config|
-            config[:search_fields]&.map!(&:to_sym)
-          end
-        end
         @settings.connectors = connectors_data
       rescue => e
+        puts "(LD) >> Unable to load the projects connectors from #{connectors_json_path}: #{e.message}"
         @settings.connectors = { available_sources: {}, configs: {} }.with_indifferent_access
       end
     else

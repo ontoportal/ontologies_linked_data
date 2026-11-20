@@ -21,19 +21,17 @@ module Connectors
 
     def build_query_conditions(project_id, project_acronym)
       mapping = get_dataset_mapping
-      config = connector_config
-      query_format = config[:query_format]
-      
+
       if project_id
         # exact ID match
-        id = project_id.to_s.strip
+        id = sanitize_term(project_id)
         field_name = mapping[:grant_number]
         raise ConnectorError, "Grant number field not defined in mapping" unless field_name
         
         "#{field_name} = '#{id}'"
       elsif project_acronym
         # acronym search 
-        acronym_term = project_acronym.to_s.strip
+        acronym_term = sanitize_term(project_acronym)
         raise ConnectorError, "Acronym must be at least 3 characters long" if acronym_term.length < 3
         
         field_name = mapping[:acronym]
@@ -49,18 +47,10 @@ module Connectors
       connector_config[:field_mappings]
     end
 
-    def find_matching_project(results, mapping)
-      if @params[:id]
-        results.find { |r| r[mapping[:grant_number]] == @params[:id] }
-      elsif @params[:acronym]
-        results.find { |r| r[mapping[:acronym]] == @params[:acronym] }
-      end
-    end
-
     def build_project_data(result, mapping)
       project = LinkedData::Models::Project.new
       
-      project.source = connector_config[:source]
+      project.source = connector_key
       project.projectType = connector_config[:project_type] || 'FundedProject'
       raw_acronym = result[mapping[:acronym]]
       if raw_acronym
@@ -91,11 +81,8 @@ module Connectors
       
       project.grant_number = result[mapping[:grant_number]]
       
-      funder_id = connector_config[:funder]
-      if funder_id
-        project.funder = RDF::URI.new(funder_id)  
-      end
-      
+      project.funder = configured_funder
+
       project.ontologyUsed = []
       
       project
