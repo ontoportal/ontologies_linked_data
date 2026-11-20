@@ -98,6 +98,23 @@ class TestNotifications < LinkedData::TestCase
     end
   end
 
+  def test_project_ontology_changed_notification
+    project = LinkedData::Models::Project.new(acronym: "NOTIF_PRJ", name: "Notified project", creator: [@@user2],
+                                              homePage: RDF::URI.new("https://example.org"), description: "A project",
+                                              projectType: "NonFundedProject", keywords: ["test"], ontologyUsed: [@@ont]).save
+
+    LinkedData::Utils::Notifications.project_ontology_changed(project, @@ont, @@user, :add)
+    assert_equal [@@user2.email], last_email_sent.to
+    assert last_email_sent.subject.include?("#{@@ont.acronym} added to project NOTIF_PRJ")
+
+    # the creators are not notified of their own changes
+    emails_count = all_emails.size
+    LinkedData::Utils::Notifications.project_ontology_changed(project, @@ont, @@user2, :remove)
+    assert_equal emails_count, all_emails.size
+  ensure
+    project.delete if project&.persistent?
+  end
+
   def test_processing_complete_notification
     begin
       options = { ont_count: 1, submission_count: 1, acronym: "NOTIFY" }

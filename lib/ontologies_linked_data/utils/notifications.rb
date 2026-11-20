@@ -135,6 +135,34 @@ module LinkedData
         Notifier.notify_mails_separately subject, body, [LinkedData.settings.email_sender]
       end
 
+      # Sent to the creators of a project when an ontology administrator adds or removes their ontology from it
+      def self.project_ontology_changed(project, ontology, user, action)
+        project.bring(:acronym, :name, :creator)
+        ontology.bring(:acronym, :name)
+        user.bring(:username) if user.bring?(:username)
+
+        recipients = Array(project.creator).reject { |creator| creator.id == user.id }.map do |creator|
+          creator.bring(:email) if creator.bring?(:email)
+          creator.email
+        end.compact
+        return if recipients.empty?
+
+        added = action.to_s.eql?('add')
+        ui_name = LinkedData.settings.ui_name
+        subject = "[#{ui_name}] Ontology #{ontology.acronym} #{added ? 'added to' : 'removed from'} project #{project.acronym}"
+        body = PROJECT_ONTOLOGY_CHANGED.gsub('%username%', user.username.to_s)
+                                       .gsub('%action%', added ? 'added' : 'removed')
+                                       .gsub('%direction%', added ? 'to' : 'from')
+                                       .gsub('%ontology_acronym%', ontology.acronym.to_s)
+                                       .gsub('%ontology_name%', ontology.name.to_s)
+                                       .gsub('%ontology_url%', LinkedData::Hypermedia.generate_links(ontology)['ui'].to_s)
+                                       .gsub('%project_name%', project.name.to_s)
+                                       .gsub('%project_url%', LinkedData::Hypermedia.generate_links(project)['ui'].to_s)
+                                       .gsub('%ui_name%', ui_name)
+
+        Notifier.notify_mails_grouped subject, body, recipients
+      end
+
       NEW_NOTE = <<EOS
 A new note was added to %ontologies% by <b>%username%</b>.<br/><br/>
 
@@ -194,6 +222,13 @@ Acronym: %acronym%
 Name: %name%
 <br>
 At <a href="%ont_url%">%ont_url%</a>
+<br><br>
+The %ui_name% Team
+EOS
+
+      PROJECT_ONTOLOGY_CHANGED = <<EOS
+<b>%username%</b>, administrator of the ontology <a href="%ontology_url%">%ontology_name% (%ontology_acronym%)</a>,
+%action% it %direction% your project <a href="%project_url%">%project_name%</a>.
 <br><br>
 The %ui_name% Team
 EOS
