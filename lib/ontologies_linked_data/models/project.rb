@@ -17,13 +17,14 @@ module LinkedData
       attribute :updated, enforce: [:date_time], :default => lambda {|x| DateTime.now },
                 namespace: :dcterms, property: :modified
                 
-      attribute :type, enforce: [:existence], enforcedValues: %w[FundedProject NonFundedProject],
+      attribute :type, enforce: [:existence, lambda { |inst, attr| validate_enforced_values(inst, attr) }],
+                enforcedValues: %w[FundedProject NonFundedProject],
                 namespace: :foaf, property: :Project
                 
       attribute :name, enforce: [:existence],
                 namespace: :foaf, property: :name
                 
-      attribute :homePage, enforce: [:uri, :existence],
+      attribute :homePage, enforce: [:uri, :existence, lambda { |inst, attr| validate_http_url(inst, attr) }],
                 namespace: :foaf, property: :homepage
                 
       attribute :description, enforce: [:existence],
@@ -32,7 +33,8 @@ module LinkedData
       attribute :ontologyUsed, enforce: [:ontology, :list, :existence],
                 namespace: :metadata, property: :ontologyUsed
                 
-      attribute :source, enforcedValues: lambda { self.project_sources },
+      attribute :source, enforce: [lambda { |inst, attr| validate_enforced_values(inst, attr) }],
+                enforcedValues: lambda { self.project_sources },
                 namespace: :schema, property: :isBasedOn
 
       attribute :keywords, enforce: [:list, :existence],
@@ -45,7 +47,7 @@ module LinkedData
       attribute :organization, enforce: [:Agent],
                 namespace: :frapo, property: :isSupportedBy
                 
-      attribute :logo, enforce: [:uri],
+      attribute :logo, enforce: [:uri, lambda { |inst, attr| validate_http_url(inst, attr) }],
                 namespace: :foaf, property: :logo
       
       attribute :grant_number, enforce: [:string],
@@ -110,10 +112,33 @@ module LinkedData
         return [] if start_date.nil? || end_date.nil?
         
         if start_date >= end_date
-          return [[:invalid_date_range, "Start date must be before end date"]]
+          return [:invalid_date_range, "Start date must be before end date"]
         end
         
         return []
+      end
+
+      # RDF::URI#valid? also accepts schemes like javascript:, only web links are displayed as links in the UI
+      def self.validate_http_url(inst, attr)
+        inst.bring(attr) if inst.bring?(attr)
+        url = inst.send(attr)
+
+        return [] if url.nil? || url.to_s.match?(%r{\Ahttps?://}i)
+
+        [:http_url, "`#{attr}` must be an http or https URL"]
+      end
+
+      # Goo doesn't check enforcedValues, case insensitive as some existing sources are stored in lowercase
+      def self.validate_enforced_values(inst, attr)
+        inst.bring(attr) if inst.bring?(attr)
+        value = inst.send(attr)
+        return [] if value.nil?
+
+        allowed = attribute_settings(attr)[:enforcedValues]
+        allowed = allowed.call if allowed.respond_to?(:call)
+        return [] if Array(allowed).any? { |v| v.to_s.casecmp?(value.to_s) }
+
+        [:enforced_values, "`#{attr}` must be one of: #{Array(allowed).join(', ')}"]
       end
 
       def self.project_sources

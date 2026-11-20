@@ -22,18 +22,20 @@ class TestProject < LinkedData::TestCase
       :acronym => "GP",
       :creator => [@user],
       :created => DateTime.now,
-      :contacts => "Anonymous Funk, Anonymous Miller.",
       :homePage => RDF::IRI.new("http://valid.uri.com"),
       :description => "This is a test project",
+      :type => "NonFundedProject",
+      :keywords => ["testing"],
       :ontologyUsed => [@ont],
     }
   end
 
   def teardown
     super
-    delete_goo_models(LinkedData::Models::User.where.all)
-    delete_goo_models(LinkedData::Models::Ontology.where.all)
+    # projects first, an ontology can't be deleted while a project only uses this one
     delete_goo_models(LinkedData::Models::Project.where.all)
+    delete_goo_models(LinkedData::Models::Ontology.where.all)
+    delete_goo_models(LinkedData::Models::User.where.all)
     @user = nil
     @ont = nil
     @project_params = nil
@@ -71,6 +73,7 @@ class TestProject < LinkedData::TestCase
     p.homePage = @project_params[:homePage]
     p.type = @project_params[:type]
     p.source = @project_params[:source]
+    p.keywords = @project_params[:keywords]
     p.ontologyUsed = @project_params[:ontologyUsed]
     assert p.valid?, p.errors
 
@@ -120,6 +123,32 @@ class TestProject < LinkedData::TestCase
     p.homePage = @project_params[:homePage]
     assert (not p.valid?) # Other attributes generate errors
     assert_equal(true, p.errors[:homePage].nil?)
+    # Only web URLs, other schemes like javascript: are valid URIs
+    p.homePage = RDF::URI.new("javascript:alert(document.domain)")
+    assert (not p.valid?)
+    assert_equal(false, p.errors[:homePage].nil?)
+    p.homePage = RDF::URI.new("https://valid.uri.com")
+    assert (not p.valid?) # Other attributes generate errors
+    assert_equal(true, p.errors[:homePage].nil?)
+  end
+
+  def test_project_logo
+    p = LinkedData::Models::Project.new(@project_params)
+    p.logo = RDF::URI.new("javascript:alert(document.domain)")
+    assert (not p.valid?)
+    assert_equal(false, p.errors[:logo].nil?)
+    p.logo = RDF::URI.new("https://example.org/logo.png")
+    assert p.valid?, p.errors
+  end
+
+  def test_project_dates
+    p = LinkedData::Models::Project.new(@project_params)
+    p.start_date = DateTime.now
+    p.end_date = DateTime.now - 30
+    assert (not p.valid?)
+    assert_equal(false, p.errors[:end_date].nil?)
+    p.end_date = DateTime.now + 30
+    assert p.valid?, p.errors
   end
 
   def test_project_name
@@ -171,6 +200,10 @@ class TestProject < LinkedData::TestCase
     p.source = LinkedData::Models::Project.project_sources.first
     assert (not p.valid?) # Other attributes generate errors
     assert_equal(true, p.errors[:source].nil?)
+    # Some existing projects have their source in lowercase
+    p.source = LinkedData::Models::Project.project_sources.first.downcase
+    assert (not p.valid?) # Other attributes generate errors
+    assert_equal(true, p.errors[:source].nil?)
   end
 
   def test_valid_project
@@ -200,6 +233,7 @@ class TestProject < LinkedData::TestCase
     # Complete valid project
     p.creator = @project_params[:creator]
     p.ontologyUsed = @project_params[:ontologyUsed]
+    p.keywords = @project_params[:keywords]
     assert p.valid?, p.errors
   end
 
@@ -228,29 +262,22 @@ class TestProject < LinkedData::TestCase
   def test_agent_attributes
     p = LinkedData::Models::Project.new(@project_params)
     assert p.valid?, p.errors
-    
-    # Create contact agent
-    contact = LinkedData::Models::Agent.new
-    contact.agentType = "person"
-    contact.name = "John Doe"
-    contact.email = "john@example.org"
-    p.contact = contact
-    
-    # Create organization agent
-    org = LinkedData::Models::Agent.new
-    org.agentType = "organization"
-    org.name = "Example University"
-    org.homepage = "http://university.example.org"
+
+    contact = LinkedData::Models::Agent.new(agentType: "person", name: "John Doe", email: "john@example.org", creator: @user).save
+    org = LinkedData::Models::Agent.new(agentType: "organization", name: "Example University", homepage: "http://university.example.org", creator: @user).save
+    funder = LinkedData::Models::Agent.new(agentType: "organization", name: "Funding Agency", homepage: "http://funder.example.org", creator: @user).save
+
+    p.contact = [contact]
     p.organization = org
-    
-    # Create funder agent
-    funder = LinkedData::Models::Agent.new
-    funder.agentType = "organization"
-    funder.name = "Funding Agency"
-    funder.homepage = "http://funder.example.org"
     p.funder = funder
-    
     assert p.valid?, p.errors
+
+    # agents must exist and contacts is a list
+    p.contact = contact
+    assert (not p.valid?)
+    assert_equal(false, p.errors[:contact].nil?)
+  ensure
+    [contact, org, funder].compact.each { |agent| agent.delete if agent.persistent? }
   end
 
   def test_project_lifecycle
