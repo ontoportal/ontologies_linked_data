@@ -70,10 +70,11 @@ module LinkedData
                       :contact, :organization, :grant_number, :start_date, 
                       :end_date, :funder, :logo, :source, :creator
 
-      link_to LinkedData::Hypermedia::Link.new("ui", lambda { |p| "https://#{LinkedData.settings.ui_host}/projects/#{p.acronym}" }, self.uri_type)
-
       write_access :creator
       access_control_load :creator
+
+      links_load :acronym
+      link_to LinkedData::Hypermedia::Link.new("ui", lambda { |p| "https://#{LinkedData.settings.ui_host}/projects/#{p.acronym}" }, self.uri_type)
 
       def self.validate_acronym(inst, attr)
         inst.bring(attr) if inst.bring?(attr)

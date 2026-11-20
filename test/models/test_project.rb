@@ -283,4 +283,9 @@ class TestProject < LinkedData::TestCase
   def test_project_lifecycle
     model_lifecycle_test(LinkedData::Models::Project.new(@project_params))
   end
+
+  def test_project_ui_link
+    p = LinkedData::Models::Project.new(@project_params)
+    assert_equal "https://#{LinkedData.settings.ui_host}/projects/#{p.acronym}", LinkedData::Hypermedia.generate_links(p)['ui']
+  end
 end
