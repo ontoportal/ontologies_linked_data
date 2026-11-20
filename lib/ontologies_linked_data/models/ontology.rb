@@ -17,6 +17,7 @@ module LinkedData
     class Ontology < LinkedData::Models::Base
       class ParsedSubmissionError < StandardError; end
       class OntologyAnalyticsError < StandardError; end
+      class ProjectsDependencyError < StandardError; end
       include LinkedData::Concerns::Analytics
 
       ONTOLOGY_ANALYTICS_REDIS_FIELD = "ontology_analytics"
@@ -342,6 +343,11 @@ module LinkedData
         index_commit = options[:index_commit] == false ? false : true
         skip_archive = options.key?(:skip_archiving) && options[:skip_archiving]
 
+        # checked before the cleanup below, which also writes in projects owned by other users
+        write_permission_check(*args)
+        # done first, it raises before anything is deleted if a project can't be saved without this ontology
+        remove_from_projects
+
         # remove notes
         self.bring(:notes)
         self.notes.each {|n| n.delete} unless self.notes.nil?
@@ -353,19 +359,6 @@ module LinkedData
         # remove subscriptions
         self.bring(:subscriptions)
         self.subscriptions.each {|s| s.delete} unless self.subscriptions.nil?
-
-        # remove references to ontology in projects
-        self.bring(:projects)
-        unless self.projects.nil?
-          self.projects.each do |p|
-            p.bring(:ontologyUsed)
-            p.bring_remaining
-            ontsUsed = p.ontologyUsed.dup
-            ontsUsed.select! {|x| x.id != self.id}
-            p.ontologyUsed = ontsUsed
-            p.save()
-          end
-        end
 
         # remove references to ontology in provisional classes
         self.bring(:provisionalClasses)
@@ -400,6 +393,26 @@ module LinkedData
         FileUtils.rm_rf(ontology_dir)
 
         super(*args)
+      end
+
+      ##
+      # Remove references to the ontology in projects
+      def remove_from_projects
+        self.bring(:projects)
+        projects = Array(self.projects)
+        projects.each do |p|
+          p.bring_remaining
+          p.ontologyUsed = Array(p.ontologyUsed).reject { |o| o.id == self.id }
+        end
+
+        invalid_projects = projects.reject(&:valid?)
+        unless invalid_projects.empty?
+          details = invalid_projects.map { |p| "#{p.acronym} (#{p.errors.keys.join(', ')})" }.join(', ')
+          raise ProjectsDependencyError, "The ontology is still needed by the following projects, update or delete them first: #{details}"
+        end
+
+        # deleting the ontology is already authorized, including its references in other users' projects
+        projects.each { |p| p.save(override_security: true) }
       end
 
       ##

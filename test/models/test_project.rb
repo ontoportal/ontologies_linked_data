@@ -288,4 +288,43 @@ class TestProject < LinkedData::TestCase
     p = LinkedData::Models::Project.new(@project_params)
     assert_equal "https://#{LinkedData.settings.ui_host}/projects/#{p.acronym}", LinkedData::Hypermedia.generate_links(p)['ui']
   end
+
+  def test_ontology_deletion_removes_it_from_projects
+    other_ont = LinkedData::Models::Ontology.new(acronym: "TST_ONT_2", name: "Test Ontology 2", administeredBy: [@user]).save
+    LinkedData::Models::Project.new(@project_params.merge(ontologyUsed: [@ont, other_ont])).save
+
+    other_ont.delete
+
+    p = LinkedData::Models::Project.find(@project_params[:acronym]).include(:ontologyUsed).first
+    assert_equal [@ont.id], p.ontologyUsed.map(&:id)
+  end
+
+  def test_ontology_deletion_blocked_when_a_project_needs_it
+    LinkedData::Models::Project.new(@project_params).save
+
+    assert_raises(LinkedData::Models::Ontology::ProjectsDependencyError) { @ont.delete }
+
+    assert LinkedData::Models::Ontology.find(@ont.acronym).first, "the ontology must not be deleted"
+    p = LinkedData::Models::Project.find(@project_params[:acronym]).include(:ontologyUsed).first
+    assert_equal [@ont.id], p.ontologyUsed.map(&:id)
+  end
+
+  def test_ontology_deletion_updates_projects_of_other_users
+    project_owner = LinkedData::Models::User.new(username: "project_owner", email: "owner@example.org", password: "password").save
+    other_ont = LinkedData::Models::Ontology.new(acronym: "TST_ONT_2", name: "Test Ontology 2", administeredBy: [@user]).save
+    LinkedData::Models::Project.new(@project_params.merge(creator: [project_owner], ontologyUsed: [@ont, other_ont])).save
+
+    old_security_setting = LinkedData.settings.enable_security
+    LinkedData.settings.enable_security = true
+    Thread.current[:remote_user] = @user
+    begin
+      other_ont.delete
+    ensure
+      LinkedData.settings.enable_security = old_security_setting
+      Thread.current[:remote_user] = nil
+    end
+
+    p = LinkedData::Models::Project.find(@project_params[:acronym]).include(:ontologyUsed).first
+    assert_equal [@ont.id], p.ontologyUsed.map(&:id)
+  end
 end
