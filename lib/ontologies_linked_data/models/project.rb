@@ -2,7 +2,7 @@ module LinkedData
   module Models
     class Project < LinkedData::Models::Base
       model :project, :name_with => :acronym,
-            rdf_type: lambda { |*x| RDF::URI.new('https://schema.org/ResearchProject') }
+            rdf_type: lambda { |*x| RDF::URI.new('http://schema.org/ResearchProject') }
 
       # Required attributes
       attribute :acronym, enforce: [:unique, :existence, lambda { |inst,attr| validate_acronym(inst,attr) }], 
