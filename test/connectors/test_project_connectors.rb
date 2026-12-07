@@ -32,6 +32,16 @@ class TestProjectConnectors < LinkedData::TestCase
     assert_nil project.funder
   end
 
+  def test_cordis_keywords_separated_by_semicolons
+    xml = fixture("cordis_project.xml").sub(%r{<keywords>.*</keywords>}, "<keywords>Phononic Crystals; Acoustic Metamaterials;; Leaky Waves, Ultrasound</keywords>")
+    stub_request(:get, "https://cordis.europa.eu/project/id/101058785").with(query: { format: "xml" })
+      .to_return(status: 200, body: xml, headers: { "Content-Type" => "application/xml" })
+
+    project = connector("CORDIS").fetch_projects(id: "101058785")[:collection].first
+
+    assert_equal ["Phononic Crystals", "Acoustic Metamaterials", "Leaky Waves", "Ultrasound"], project.keywords
+  end
+
   def test_cordis_search_by_acronym
     # wildcards don't match anymore in CORDIS, the acronym is searched as is
     search = stub_request(:get, CORDIS_SEARCH_URL)

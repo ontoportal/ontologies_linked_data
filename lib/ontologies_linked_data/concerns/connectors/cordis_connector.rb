@@ -162,7 +162,8 @@ module Connectors
     def extract_keywords(xml_project)
       keywords_text = xml_project.elements[connector_config[:keyword_field] || 'keywords']&.text
       return [] unless keywords_text
-      keywords_text.split(',').map(&:strip)
+      # CORDIS projects separate their keywords with commas or semicolons
+      keywords_text.split(/[,;]/).map(&:strip).reject(&:empty?)
     end
 
     def extract_coordinator(xml_project)
