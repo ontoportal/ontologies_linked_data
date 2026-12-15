@@ -106,6 +106,11 @@ class TestNotifications < LinkedData::TestCase
     LinkedData::Utils::Notifications.project_ontology_changed(project, @@ont, @@user, :add)
     assert_equal [@@user2.email], last_email_sent.to
     assert last_email_sent.subject.include?("#{@@ont.acronym} added to project NOTIF_PRJ")
+    @@ont.bring(:name) if @@ont.bring?(:name)
+    body = last_email_sent.body.to_s
+    assert_includes body, "Hello,"
+    assert_includes body, "#{@@ont.name} (#{@@ont.acronym})"
+    assert_includes body, "you created this project"
 
     # the creators are not notified of their own changes
     emails_count = all_emails.size

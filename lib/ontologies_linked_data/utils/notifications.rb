@@ -150,11 +150,12 @@ module LinkedData
         added = action.to_s.eql?('add')
         ui_name = LinkedData.settings.ui_name
         subject = "[#{ui_name}] Ontology #{ontology.acronym} #{added ? 'added to' : 'removed from'} project #{project.acronym}"
+        name = ontology.name.to_s
+        ontology_label = name.empty? || name.eql?(ontology.acronym.to_s) ? ontology.acronym.to_s : "#{name} (#{ontology.acronym})"
         body = PROJECT_ONTOLOGY_CHANGED.gsub('%username%', user.username.to_s)
                                        .gsub('%action%', added ? 'added' : 'removed')
                                        .gsub('%direction%', added ? 'to' : 'from')
-                                       .gsub('%ontology_acronym%', ontology.acronym.to_s)
-                                       .gsub('%ontology_name%', ontology.name.to_s)
+                                       .gsub('%ontology_label%', ontology_label)
                                        .gsub('%ontology_url%', LinkedData::Hypermedia.generate_links(ontology)['ui'].to_s)
                                        .gsub('%project_name%', project.name.to_s)
                                        .gsub('%project_url%', LinkedData::Hypermedia.generate_links(project)['ui'].to_s)
@@ -227,9 +228,11 @@ The %ui_name% Team
 EOS
 
       PROJECT_ONTOLOGY_CHANGED = <<EOS
-<b>%username%</b>, administrator of the ontology <a href="%ontology_url%">%ontology_name% (%ontology_acronym%)</a>,
-%action% it %direction% your project <a href="%project_url%">%project_name%</a>.
-<br><br>
+Hello,<br><br>
+<b>%username%</b>, administrator of the ontology <a href="%ontology_url%">%ontology_label%</a>,
+%action% it %direction% your project <a href="%project_url%">%project_name%</a>.<br><br>
+You receive this email because you created this project. If this change is not right,
+you can update the project's ontologies on <a href="%project_url%">its page</a>.<br><br>
 The %ui_name% Team
 EOS
 
