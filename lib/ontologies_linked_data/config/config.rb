@@ -1,5 +1,7 @@
 require 'goo'
 require 'ostruct'
+require 'json'
+
 
 module LinkedData
   extend self
@@ -104,6 +106,29 @@ module LinkedData
     # number of threads to use when indexing a single ontology for search
     @settings.indexing_num_threads          ||= 1
 
+
+    require 'active_support/core_ext/hash/indifferent_access'
+
+    connectors_json_path = File.join(File.dirname(__FILE__), '..', '..', '..', 'config', 'projects-connectors.json')
+    if File.exist?(connectors_json_path)
+      begin
+        connectors_data = JSON.parse(File.read(connectors_json_path)).with_indifferent_access
+        if connectors_data[:available_sources]
+          connectors_data[:available_sources].each do |k, v|
+            connectors_data[:available_sources][k] = Object.const_get(v)
+          end
+        end
+        @settings.connectors = connectors_data
+      rescue => e
+        puts "(LD) >> Unable to load the projects connectors from #{connectors_json_path}: #{e.message}"
+        @settings.connectors = { available_sources: {}, configs: {} }.with_indifferent_access
+      end
+    else
+      @settings.connectors = { available_sources: {}, configs: {} }.with_indifferent_access
+    end
+
+
+
     # Override defaults
     yield @settings, overide_connect_goo if block_given?
 
@@ -200,6 +225,7 @@ module LinkedData
       conf.add_namespace(:skosxl, RDF::Vocabulary.new("http://www.w3.org/2008/05/skos-xl#"))
       conf.add_namespace(:dcterms, RDF::Vocabulary.new("http://purl.org/dc/terms/"))
       conf.add_namespace(:uneskos, RDF::Vocabulary.new("http://purl.org/umu/uneskos#"))
+      conf.add_namespace(:frapo, RDF::Vocabulary.new("http://purl.org/cerif/frapo/"))
 
 
       conf.id_prefix = DEFAULT_PREFIX

@@ -1,0 +1,166 @@
+require 'rexml/document'
+
+module Connectors
+  class CordisConnector < BaseConnector
+    private
+
+    # the project pages (base_url/<id>) don't return XML anymore, projects are found by ID with the search
+    def build_url
+      connector_config[:search_url]
+    end
+
+    def build_params(project_id = nil, project_acronym = nil)
+      if project_id
+        id = project_id.to_s.strip
+        raise ConnectorError, "The CORDIS project ID must be a number" unless id.match?(/\A\d+\z/)
+
+        { q: "contenttype='project' AND id='#{id}'", p: 1, num: 10, format: 'xml' }
+      elsif project_acronym
+        acronym = sanitize_term(project_acronym)
+        raise ConnectorError, "Acronym must be at least 3 characters long" if acronym.length < 3
+        
+        # CORDIS matches the words of the acronym and ranks the exact match first, wildcards return no results
+        {
+          q: "contenttype='project' AND acronym='#{acronym}'",
+          p: 1,
+          num: 10,
+          format: 'xml'
+        }
+      else
+        raise ConnectorError, "Either project ID or acronym is required"
+      end
+    end
+
+    def map_single_project(xml_project)
+      project = LinkedData::Models::Project.new
+      
+      project.source = connector_key
+      project.projectType = connector_config[:project_type]
+      raw_acronym = xml_project.elements['acronym']&.text
+      if raw_acronym
+        project.acronym = raw_acronym.upcase.gsub(' ', '-')
+      end
+      project.name = xml_project.elements['title']&.text
+      project.description = xml_project.elements['objective']&.text
+      
+      # Try to get the grantDoi first for homepage
+      grant_doi = xml_project.elements['identifiers/grantDoi']&.text
+      if grant_doi
+        project.homePage = "https://doi.org/#{grant_doi}"
+      elsif url_xpath = connector_config[:project_url_xpath]
+        url_element = REXML::XPath.first(xml_project, url_xpath)
+        project.homePage = url_element&.text || build_default_homepage(xml_project)
+      else
+        project.homePage = build_default_homepage(xml_project)
+      end
+      
+      project.created = DateTime.now
+      project.updated = DateTime.now
+      
+      start_date_field = connector_config[:start_date_field] 
+      end_date_field = connector_config[:end_date_field]
+      
+      if xml_project.elements[start_date_field]&.text
+        begin
+          project.start_date = DateTime.parse(xml_project.elements[start_date_field].text)
+        rescue ArgumentError
+          # Invalid date format
+        end
+      end
+      
+      if xml_project.elements[end_date_field]&.text
+        begin
+          project.end_date = DateTime.parse(xml_project.elements[end_date_field].text)
+        rescue ArgumentError
+          # Invalid date format
+        end
+      end
+      
+      project.keywords = extract_keywords(xml_project)
+      
+      grant_number = connector_config[:grant_number]
+      project.grant_number = xml_project.elements[grant_number]&.text
+      
+      coord_data = extract_coordinator(xml_project)
+      if coord_data
+        organization = LinkedData::Models::Agent.new
+        organization.agentType = "organization"
+        organization.name = coord_data[:name]
+        organization.homepage = coord_data[:homepage]
+        project.organization = organization
+      end
+      
+      project.funder = configured_funder
+
+      project.ontologyUsed = []
+      
+      project
+    end
+    
+    def map_response(xml_data)
+      begin
+        doc = REXML::Document.new(xml_data)
+        
+        if doc.elements['response']
+          total_hits = doc.elements['response/result/header/totalHits']&.text.to_i
+          
+          if total_hits == 0
+            raise ProjectNotFoundError, "No projects found matching search criteria"
+          end
+          
+          projects = []
+          
+          REXML::XPath.each(doc, '//hit/project') do |project_xml|
+            projects << map_single_project(project_xml)
+          end
+          
+          
+          if projects.empty?
+            raise ProjectNotFoundError, "No projects found matching search criteria"
+          end
+          
+          return {
+            totalCount: projects.length, 
+            collection: projects
+          }
+        else
+          error_element = doc.elements['error'] || doc.elements['//error']
+          if error_element&.text&.include?("not found")
+            raise ProjectNotFoundError, "No projects found matching search criteria"
+          else
+            raise ConnectorError, "Invalid XML response format"
+          end
+        end
+        
+      rescue REXML::ParseException => e
+        raise ConnectorError, "Failed to parse XML: #{e.message}"
+      end
+    end
+
+    def build_default_homepage(xml_project)
+      base_url = connector_config[:base_url]
+      grant_number = connector_config[:grant_number]
+      project_id = xml_project.elements[grant_number]&.text
+      
+      "#{base_url}/#{project_id}"
+    end
+    
+    def extract_keywords(xml_project)
+      keywords_text = xml_project.elements[connector_config[:keyword_field] || 'keywords']&.text
+      return [] unless keywords_text
+      # CORDIS projects separate their keywords with commas or semicolons
+      keywords_text.split(/[,;]/).map(&:strip).reject(&:empty?)
+    end
+
+    def extract_coordinator(xml_project)
+      xpath = connector_config[:organization_xpath] || ".//relations/associations/organization[@type='coordinator']"
+      coordinator = REXML::XPath.first(xml_project, xpath)
+      return nil unless coordinator
+
+      {
+        name: coordinator.elements[connector_config[:organization_name_element] || 'legalName']&.text,
+        homepage: coordinator.elements[connector_config[:organization_url_element] || 'address/url']&.text
+      }
+    end
+  end
+end
