@@ -11,7 +11,7 @@ class TestProjectConnectors < LinkedData::TestCase
   end
 
   def test_cordis_project_by_id
-    stub_request(:get, "https://cordis.europa.eu/project/id/101058785").with(query: { format: "xml" })
+    stub_request(:get, CORDIS_SEARCH_URL).with(query: hash_including(q: "contenttype='project' AND id='101058785'"))
       .to_return(status: 200, body: fixture("cordis_project.xml"), headers: { "Content-Type" => "application/xml" })
 
     response = connector("CORDIS").fetch_projects(id: "101058785")
@@ -32,9 +32,14 @@ class TestProjectConnectors < LinkedData::TestCase
     assert_nil project.funder
   end
 
+  def test_cordis_project_id_must_be_a_number
+    error = assert_raises(Connectors::ConnectorError) { connector("CORDIS").fetch_projects(id: "101058785' OR '1'='1") }
+    assert_match(/must be a number/, error.message)
+  end
+
   def test_cordis_keywords_separated_by_semicolons
     xml = fixture("cordis_project.xml").sub(%r{<keywords>.*</keywords>}, "<keywords>Phononic Crystals; Acoustic Metamaterials;; Leaky Waves, Ultrasound</keywords>")
-    stub_request(:get, "https://cordis.europa.eu/project/id/101058785").with(query: { format: "xml" })
+    stub_request(:get, CORDIS_SEARCH_URL).with(query: hash_including(q: "contenttype='project' AND id='101058785'"))
       .to_return(status: 200, body: xml, headers: { "Content-Type" => "application/xml" })
 
     project = connector("CORDIS").fetch_projects(id: "101058785")[:collection].first
@@ -107,7 +112,7 @@ class TestProjectConnectors < LinkedData::TestCase
   end
 
   def test_funder_set_by_the_portal_configuration
-    stub_request(:get, "https://cordis.europa.eu/project/id/101058785").with(query: { format: "xml" })
+    stub_request(:get, CORDIS_SEARCH_URL).with(query: hash_including(q: "contenttype='project' AND id='101058785'"))
       .to_return(status: 200, body: fixture("cordis_project.xml"), headers: { "Content-Type" => "application/xml" })
     user = LinkedData::Models::User.new(username: "connector_user", email: "connector_user@example.org", password: "password").save
     funder = LinkedData::Models::Agent.new(agentType: "organization", name: "European Commission", acronym: "EC", creator: user).save

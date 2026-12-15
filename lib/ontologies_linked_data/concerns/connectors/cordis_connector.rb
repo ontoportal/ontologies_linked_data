@@ -1,22 +1,20 @@
 require 'rexml/document'
-require 'erb'
 
 module Connectors
   class CordisConnector < BaseConnector
     private
 
+    # the project pages (base_url/<id>) don't return XML anymore, projects are found by ID with the search
     def build_url
-      if @params[:id]
-        base_url = connector_config[:base_url] 
-        "#{base_url}/#{ERB::Util.url_encode(@params[:id].to_s.strip)}"
-      else
-        connector_config[:search_url]
-      end
+      connector_config[:search_url]
     end
 
     def build_params(project_id = nil, project_acronym = nil)
       if project_id
-        { format: 'xml' }
+        id = project_id.to_s.strip
+        raise ConnectorError, "The CORDIS project ID must be a number" unless id.match?(/\A\d+\z/)
+
+        { q: "contenttype='project' AND id='#{id}'", p: 1, num: 10, format: 'xml' }
       elsif project_acronym
         acronym = sanitize_term(project_acronym)
         raise ConnectorError, "Acronym must be at least 3 characters long" if acronym.length < 3
@@ -103,19 +101,7 @@ module Connectors
       begin
         doc = REXML::Document.new(xml_data)
         
-        if doc.elements['project'] && @params[:id]
-          project_element = doc.elements['project']
-          
-          if !project_element || !project_element.elements[connector_config[:grant_number]]&.text
-            raise ProjectNotFoundError, "No projects found matching search criteria"
-          end
-          
-          project = map_single_project(project_element)
-          return {
-            totalCount: 1,
-            collection: [project]
-          }
-        elsif doc.elements['response']
+        if doc.elements['response']
           total_hits = doc.elements['response/result/header/totalHits']&.text.to_i
           
           if total_hits == 0
