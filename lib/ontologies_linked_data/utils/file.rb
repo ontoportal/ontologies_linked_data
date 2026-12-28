@@ -132,6 +132,10 @@ module LinkedData
         return (File.exist?(path) and (not File.directory?(path)))
       end
 
+      # A pull location can be the ontology URI: ask for RDF, as servers often answer HTML by default.
+      # */* stays accepted for plain files, OBO and archives.
+      RDF_ACCEPT = 'text/turtle, application/rdf+xml;q=0.9, application/owl+xml;q=0.8, */*;q=0.1'.freeze
+
       def self.download_file(uri, limit = 10)
         raise ArgumentError, 'HTTP redirect too deep' if limit == 0
 
@@ -147,7 +151,7 @@ module LinkedData
           http_session.use_ssl = (uri.scheme == 'https')
           http_session.start do |http|
             http.read_timeout = 1800
-            http.request_get(uri.request_uri, {'Accept-Encoding' => 'gzip'}) do |res|
+            http.request_get(uri.request_uri, { 'Accept' => RDF_ACCEPT, 'Accept-Encoding' => 'gzip' }) do |res|
               if res.kind_of?(Net::HTTPRedirection)
                 new_loc = res['location']
                 if new_loc.match(/^(http:\/\/|https:\/\/)/)
