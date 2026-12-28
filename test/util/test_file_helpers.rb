@@ -1,4 +1,5 @@
 require 'minitest/autorun'
+require 'webmock/minitest'
 require_relative '../../lib/ontologies_linked_data/utils/file'
 
 class TestFileHelpers < Minitest::Test
@@ -141,6 +142,23 @@ class TestFileHelpers < Minitest::Test
       assert_raises(IOError) { LinkedData::Utils::FileHelpers.gzip_file(src) }
     end
     assert_equal ['onto.ttl'], Dir.children(@dst)
+  end
+
+  def test_download_file_negotiates_rdf
+    # Like https://saref.etsi.org/saref4envi/: a redirect, then HTML unless RDF is asked for
+    stub_request(:get, 'https://example.org/onto/')
+      .to_return(status: 302, headers: { 'Location' => 'https://example.org/onto/v1/' })
+    stub_request(:get, 'https://example.org/onto/v1/')
+      .to_return(body: '<!DOCTYPE html>', headers: { 'Content-Type' => 'text/html',
+                                                     'Content-Disposition' => 'inline; filename=onto.html' })
+    stub_request(:get, 'https://example.org/onto/v1/')
+      .with(headers: { 'Accept' => %r{\Atext/turtle,.*application/rdf\+xml.*\*/\*;q=0\.1\z} })
+      .to_return(body: '<#a> a <#b> .', headers: { 'Content-Type' => 'text/turtle',
+                                                   'Content-Disposition' => 'inline; filename=onto.ttl' })
+
+    file, filename = HELPERS.download_file('https://example.org/onto/')
+    assert_equal '<#a> a <#b> .', File.read(file.path)
+    assert_equal 'onto.ttl', filename
   end
 
   private
